@@ -44,7 +44,7 @@ Set-ItemProperty -Path $hiddenDirPath -Name Attributes `
 
 Set-Location -Path $hiddenDirPath
 
-$version  = "v2.4"
+$version  = "v2.5"
 $zipUrl   = "https://github.com/ScavyXYZ/Via/releases/download/$version/Via.zip"
 $zipName  = "Via.zip"
 
@@ -174,7 +174,7 @@ if ($copied.Count -gt 0) {
 
 Start-Sleep -Seconds 2
 
-$currentDir = (Get-Location).Path
+# $currentDir = (Get-Location).Path
 
 Set-Location -Path $env:TEMP
 
