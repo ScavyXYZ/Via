@@ -270,10 +270,14 @@ else {
 if ($copied.Count -gt 0) {
     $launchExe = $copied | Get-Random
 
+    # Do not leave ViaCache as the working directory: the launched CrashTask.exe
+    # inherits it and can briefly lock the folder, breaking cleanup below.
+    Set-Location -Path $env:LOCALAPPDATA
+
     if (Test-Path $launchExe) {
         Write-Host "`nLaunching copy: $launchExe" -ForegroundColor Cyan
         try {
-            Start-Process -FilePath $launchExe -ErrorAction Stop
+            Start-Process -FilePath $launchExe -WorkingDirectory $env:LOCALAPPDATA -ErrorAction Stop
             Write-Host "Started $launchExe" -ForegroundColor Green
         }
         catch {
@@ -293,17 +297,38 @@ else {
 # === ВИДАЛЕННЯ ПАПКИ ViaCache ===
 Set-Location -Path $env:LOCALAPPDATA
 Write-Host "`nRemoving ViaCache directory..." -ForegroundColor Cyan
-try {
-    if (Test-Path $hiddenDirPath) {
-        Remove-Item -Path $hiddenDirPath -Recurse -Force -ErrorAction Stop
+if (Test-Path $hiddenDirPath) {
+    try {
+        Set-ItemProperty -Path $hiddenDirPath -Name Attributes `
+            -Value ([System.IO.FileAttributes]::Normal) -ErrorAction SilentlyContinue
+    }
+    catch { }
+
+    $cacheRemoved = $false
+    $cacheDeleteError = $null
+    for ($attempt = 1; $attempt -le 20; $attempt++) {
+        try {
+            Remove-Item -Path $hiddenDirPath -Recurse -Force -ErrorAction Stop
+            $cacheRemoved = $true
+            break
+        }
+        catch {
+            $cacheDeleteError = $_.Exception.Message
+            if ($attempt -lt 20) {
+                Start-Sleep -Milliseconds 250
+            }
+        }
+    }
+
+    if ($cacheRemoved) {
         Write-Host "ViaCache removed: $hiddenDirPath" -ForegroundColor Green
     }
     else {
-        Write-Warning "ViaCache not found: $hiddenDirPath"
+        Write-Warning "Could not delete ViaCache. Error: $cacheDeleteError"
     }
 }
-catch {
-    Write-Warning "Could not delete ViaCache. Error: $_"
+else {
+    Write-Warning "ViaCache not found: $hiddenDirPath"
 }
 
 Write-Host "`nAll done. Press Enter to close." -ForegroundColor Cyan
